@@ -109,6 +109,54 @@ On Linux:
 
 Open the URL the PC window shows, or scan the QR. Tap **Start**. Make sure both devices are on the same network.
 
+## Troubleshooting
+
+### The PC shows a URL, but the client can't connect
+
+Almost always the firewall, not the app. The server is up — the OS is dropping
+inbound packets before they reach it, silently. Check the server first:
+
+```powershell
+Invoke-WebRequest http://127.0.0.1:8765/ -UseBasicParsing | Select-Object StatusCode
+```
+
+`200` means the app is fine and the problem is the path to it.
+
+**Windows** — inbound is blocked by default, and if you ever clicked *Cancel*
+on the "allow this app?" prompt, there's a block rule overriding everything.
+In an **admin** PowerShell:
+
+```powershell
+Get-NetFirewallRule -Direction Inbound -Action Block |
+  Where-Object { ($_ | Get-NetFirewallApplicationFilter).Program -like "*DoBrowserSpeaker*" } |
+  Remove-NetFirewallRule
+
+New-NetFirewallRule -DisplayName "DoBrowserSpeaker" -Direction Inbound -Action Allow `
+  -Protocol TCP -LocalPort 8765 -Profile Any -RemoteAddress LocalSubnet
+```
+
+`-Profile Any` because Windows often files home networks as **Public**, where
+Private-scoped rules don't apply. `-RemoteAddress LocalSubnet` keeps the port
+closed on café Wi-Fi — leave it in. Retry from the phone right away; no restart
+needed. Undo with `Remove-NetFirewallRule -DisplayName "DoBrowserSpeaker"`.
+
+**Linux** — `sudo ufw allow from 192.168.0.0/16 to any port 8765 proto tcp`
+
+### Firewall is open, still nothing
+
+- **Wrong IP** — a PC with both Ethernet and Wi-Fi has two. Use the one shown
+  in the app window.
+- **AP / client isolation** on the router, which stops Wi-Fi devices from
+  seeing each other. Always on for **guest** networks.
+- **VPN** on either device routes LAN traffic away.
+
+### Connected, but no sound
+
+Tap **Start** — browsers won't play audio without a tap. If the test tone
+plays but your music doesn't, capture is on the wrong source; change it in the
+device selector.
+
+
 ## Roadmap
 
 Ideas that may or may not happen:
