@@ -36,9 +36,13 @@ $CC -std=c99 $CFLAGS tools/embed.c -o "$OUT/embed"
 "./$OUT/embed" web/client.html ds_client_page "$OUT/gen/client_page.c"
 
 echo "[2/4] Building and running tests..."
-# The core is C99; the engine uses POSIX threads and sockets.
+# The core is C99; the engine uses POSIX threads and sockets. On macOS,
+# _POSIX_C_SOURCE alone hides the BSD network headers (net/if.h,
+# getifaddrs), so the Darwin extensions are asked for as well.
+POSIX_DEFS="-D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE"
+[ "$(uname -s)" = "Darwin" ] && POSIX_DEFS="$POSIX_DEFS -D_DARWIN_C_SOURCE"
 # shellcheck disable=SC2086
-$CC -std=c99 -Wpedantic -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE $CFLAGS -Isrc \
+$CC -std=c99 -Wpedantic $POSIX_DEFS $CFLAGS -Isrc \
     tests/test_main.c tests/test_core.c tests/test_qr.c tests/test_engine.c $CORE $ENGINE \
     -lpthread -lm -o "$OUT/test_dospeka"
 "./$OUT/test_dospeka"
