@@ -1,24 +1,14 @@
-# Build outputs
+# Build outputs (Windows and Linux never mix)
 build/
-dist/
-pkgroot/
-AppDir/
-*.spec
-
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-env/
 
 # OS
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # IDE / tools
 .vscode/
+.vs/
 .idea/
 .claude/
 *.local

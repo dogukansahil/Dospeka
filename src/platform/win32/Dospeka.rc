@@ -1,0 +1,46 @@
+/*
+ * Dospeka - play your PC's sound on any device with a browser
+ * Copyright (C) 2026 Dogukan Sahil and Dospeka contributors
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * Resources: the icon (drawn by tools/mkicon.c), the manifest, the license
+ * (written next to the installed copy) and the version information.
+ */
+#include <windows.h>
+#include "resource.h"
+#include "version.h"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+IDI_APP     ICON    "Dospeka.ico"
+1           24      "Dospeka.manifest"
+IDR_LICENSE RCDATA  "..\\..\\..\\LICENSE"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    DOSPEKA_VERSION_RC
+ PRODUCTVERSION DOSPEKA_VERSION_RC
+ FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+ FILEFLAGS      0
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_APP
+ FILESUBTYPE    VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "Dospeka contributors"
+            VALUE "FileDescription",  "Dospeka"
+            VALUE "FileVersion",      DOSPEKA_VERSION_STR
+            VALUE "InternalName",     "Dospeka"
+            VALUE "LegalCopyright",   "Copyright (C) 2026 Dogukan Sahil and Dospeka contributors. GPL-3.0-only."
+            VALUE "OriginalFilename", "Dospeka.exe"
+            VALUE "ProductName",      "Dospeka"
+            VALUE "ProductVersion",   DOSPEKA_VERSION_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

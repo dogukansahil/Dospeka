@@ -1,0 +1,100 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows (MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        shell: cmd
+        run: build.bat release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dospeka-windows-x64
+          path: build/windows/Dospeka.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux (Debian 13, GTK 3)
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential pkg-config libgtk-3-dev libpulse-dev ca-certificates git
+      - uses: actions/checkout@v4
+      - name: Build, test and package
+        run: sh build.sh deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dospeka-linux-debian-amd64
+          path: build/linux/*.deb
+          if-no-files-found: error
+
+  macos-core:
+    name: Core and engine on macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test the portable core and the engine
+        run: sh build.sh test
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux, macos-core]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Write the release notes from CHANGELOG.md
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          awk -v v="$ver" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on && /^\[[^]]*\]: / { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "CHANGELOG.md has no section for $ver" >&2
+            exit 1
+          fi
+          deb="$(cd dist && ls *.deb | head -n 1)"
+          cat >> notes.md <<NOTES
+
+          ## How to install or update
+
+          **Windows:** download \`Dospeka.exe\` below and run it. Choose *Install Dospeka* to install it for all users, or *Run without installing* to use it as a portable app. Installing over an older Dospeka replaces it and keeps your settings.
+
+          **Linux (Debian and derivatives):** download \`$deb\` below and install it:
+
+          \`\`\`sh
+          sudo apt install ./$deb
+          \`\`\`
+
+          Full history: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md).
+          NOTES
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/Dospeka.exe dist/*.deb
+          --repo "$GITHUB_REPOSITORY" --title "Dospeka $GITHUB_REF_NAME" --notes-file notes.md --latest

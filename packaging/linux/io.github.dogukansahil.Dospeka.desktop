@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Dospeka
+GenericName=Browser speaker
+Comment=Play your PC's sound on any device with a browser
+Exec=dospeka
+Icon=dospeka
+Terminal=false
+Categories=AudioVideo;Audio;Network;
+Keywords=speaker;audio;stream;phone;browser;
+StartupNotify=true
+StartupWMClass=dospeka

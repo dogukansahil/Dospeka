@@ -1,0 +1,525 @@
+<!doctype html>
+<!--
+  Dospeka - play your PC's sound on any device with a browser
+  Copyright (C) 2026 Dogukan Sahil and Dospeka contributors
+  SPDX-License-Identifier: GPL-3.0-only
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Dospeka</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #111318;
+  --surface: #1B1F26;
+  --border: #2B313B;
+  --text: #E6EDF3;
+  --muted: #8B95A5;
+  --accent: #5B9BFF;
+  --error: #F87171;
+  --stop-top: #5A2E34;
+  --stop-bottom: #3F2025;
+  --stop-ring: rgba(248, 113, 113, .30);
+  --stop-glyph: #FCA5A5;
+  --glow: rgba(51, 120, 245, .35);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #FFFFFF;
+    --surface: #F1F5F9;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --muted: #64748B;
+    --accent: #2563EB;
+    --error: #DC2626;
+    --stop-top: #FDECEC;
+    --stop-bottom: #F9D5D7;
+    --stop-ring: rgba(220, 38, 38, .35);
+    --stop-glyph: #B91C1C;
+    --glow: rgba(37, 99, 235, .28);
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100%;
+  padding: calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right))
+           calc(16px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+}
+header { display: flex; align-items: center; gap: 12px; }
+header img { width: 44px; height: 44px; display: block; border-radius: 10px; }
+h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.01em; }
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 24px 0;
+  text-align: center;
+}
+#btn {
+  position: relative;
+  width: 168px; height: 168px;
+  border-radius: 50%;
+  border: 0; padding: 0;
+  display: grid; place-items: center;
+  color: #fff;
+  background: linear-gradient(180deg, #3378F5, #1C4DC7);
+  box-shadow: 0 10px 40px var(--glow), inset 0 1px 0 rgba(255, 255, 255, .22);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .12s ease, box-shadow .25s ease, background .25s ease;
+}
+#btn:active { transform: scale(.96); }
+#btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+#btn svg { width: 64px; height: 64px; fill: currentColor; display: block; }
+#btn .g-stop { display: none; }
+#btn.on { background: linear-gradient(180deg, var(--stop-top), var(--stop-bottom));
+          color: var(--stop-glyph); box-shadow: 0 0 0 2px var(--stop-ring); }
+#btn.on .g-play { display: none; }
+#btn.on .g-stop { display: block; }
+#btn.busy::after {
+  content: ""; position: absolute; inset: -8px; border-radius: 50%;
+  border: 3px solid transparent; border-top-color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #btn { transition: none; }
+  #btn.busy::after { animation-duration: 3s; }
+}
+#status { font-size: 20px; font-weight: 600; min-height: 1.4em; cursor: pointer; }
+#status.ok { color: var(--accent); }
+#status.err { color: var(--error); }
+#hint { font-size: 14px; line-height: 1.45; color: var(--muted); min-height: 1.45em; margin-top: -12px; }
+#stats { font: 12px/1.4 ui-monospace, SFMono-Regular, Consolas, Menlo, monospace; color: var(--muted);
+         min-height: 1.4em; margin-top: -14px; }
+#info { font-size: 14px; color: var(--muted); min-height: 1.4em; overflow-wrap: anywhere; margin-top: -14px; }
+.vol {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px 16px;
+}
+.vol svg { width: 20px; height: 20px; fill: var(--muted); flex: none; }
+.vol input { flex: 1; min-width: 0; height: 28px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+footer { font-size: 12px; color: var(--muted); padding-top: 8px; }
+footer a { color: var(--muted); text-decoration: none; }
+footer a:hover, footer a:focus-visible { color: var(--accent); text-decoration: underline; }
+#audio { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+@media (max-width: 340px) {
+  #btn { width: 144px; height: 144px; }
+  #btn svg { width: 54px; height: 54px; }
+  h1 { font-size: 22px; }
+}
+@media (max-height: 560px) {
+  main { gap: 14px; padding: 12px 0; }
+  #btn { width: 120px; height: 120px; }
+  #btn svg { width: 46px; height: 46px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <img src="/icon.png" width="44" height="44" alt="">
+  <h1>Dospeka</h1>
+</header>
+
+<main>
+  <button id="btn" type="button" aria-label="Start">
+    <svg class="g-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.52.85l10.4-6.4a1 1 0 0 0 0-1.7L9.52 4.75A1 1 0 0 0 8 5.6z"/></svg>
+    <svg class="g-stop" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7.5A1.5 1.5 0 0 1 8.5 6h7A1.5 1.5 0 0 1 17 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 16.5z"/></svg>
+  </button>
+  <div id="status" role="status" aria-live="polite" title="Tap for buffer details">Ready</div>
+  <div id="hint"></div>
+  <div id="info"></div>
+  <div id="stats" hidden></div>
+  <label class="vol">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5A1 1 0 0 0 5 15.5h3l4.3 3.6A.8.8 0 0 0 13.6 18.5V5.5a.8.8 0 0 0-1.3-.6L8 8.5H5A1 1 0 0 0 4 9.5zm13.2-2.2a1 1 0 0 0-.7 1.7 4.3 4.3 0 0 1 0 6 1 1 0 1 0 1.4 1.4 6.3 6.3 0 0 0 0-8.8 1 1 0 0 0-.7-.3z"/></svg>
+    <input id="vol" type="range" min="0" max="100" step="1" value="100" aria-label="Volume">
+  </label>
+</main>
+
+<footer><a href="https://github.com/dogukansahil/Dospeka" target="_blank" rel="noopener">Dospeka @VERSION@</a></footer>
+
+<audio id="audio" playsinline></audio>
+
+<script>
+(function () {
+'use strict';
+
+var PREBUFFER = 0.06;      // first chunk starts this far ahead (60 ms)
+var TARGET_BUFFER = 0.08;  // steady state we steer to (80 ms)
+var MAX_BUFFER = 0.5;      // above this we drop the backlog (500 ms)
+var MAX_RATE_DEV = 0.02;   // pitch change cap (+-2%)
+var RATE_GAIN = 0.5;       // seconds of surplus to rate offset
+var RATE_SMOOTH = 0.05;    // smoothing per chunk
+var BACKOFF = [1000, 2000, 4000, 8000];
+var CONNECT_TIMEOUT = 8000;
+
+var $ = function (id) { return document.getElementById(id); };
+var btn = $('btn'), statusEl = $('status'), hintEl = $('hint'), infoEl = $('info');
+var statsEl = $('stats'), volEl = $('vol'), audioEl = $('audio');
+
+var AC = window.AudioContext || window.webkitAudioContext;
+
+var wanted = false;       // the user pressed Start and has not pressed Stop
+var ws = null;
+var gen = 0;              // identifies the current socket, stale events are ignored
+var everOpened = false;   // a connection worked since Start
+var attempt = 0;
+var retryTimer = null, connectTimer = null, statsTimer = null;
+var ctx = null, gainNode = null, dest = null;
+var cfg = null;
+var nextTime = 0, rate = 1, haveChunk = false;
+var wakeLock = null;
+var showStats = false;
+
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+// ---------- UI ----------
+function setStatus(text, cls) {
+  statusEl.textContent = text;
+  statusEl.className = cls || '';
+}
+function setHint(text) { hintEl.textContent = text || ''; }
+function setButton(on, busy) {
+  btn.classList.toggle('on', on);
+  btn.classList.toggle('busy', !!busy);
+  btn.setAttribute('aria-label', on ? 'Stop' : 'Start');
+}
+function showInfo() {
+  if (!cfg) { infoEl.textContent = ''; return; }
+  var parts = [];
+  if (cfg.host) parts.push(cfg.host);
+  if (cfg.source) parts.push(cfg.source);
+  parts.push((cfg.sampleRate / 1000) + ' kHz');
+  infoEl.textContent = parts.join(' · ');
+}
+
+// ---------- volume ----------
+function applyVolume() {
+  var v = Number(volEl.value) / 100;
+  if (gainNode) gainNode.gain.value = v * v;  // squared feels more even to the ear
+}
+(function () {
+  var saved = load('dospeka.volume');
+  if (saved !== null && !isNaN(Number(saved))) volEl.value = Math.max(0, Math.min(100, Number(saved)));
+  volEl.addEventListener('input', function () {
+    store('dospeka.volume', volEl.value);
+    applyVolume();
+  });
+})();
+
+// ---------- stats ----------
+function updateStats() {
+  if (!showStats) return;
+  if (!ctx || !wanted || !haveChunk) { statsEl.textContent = 'buffer - ms · drift -'; return; }
+  var buf = Math.max(0, nextTime - ctx.currentTime) * 1000;
+  var d = (rate - 1) * 100;
+  statsEl.textContent = 'buffer ' + buf.toFixed(0) + ' ms · drift ' + (d >= 0 ? '+' : '') + d.toFixed(2) + '%';
+}
+function applyStatsVisibility() {
+  statsEl.hidden = !showStats;
+  updateStats();
+}
+showStats = load('dospeka.stats') === '1';
+applyStatsVisibility();
+statusEl.addEventListener('click', function () {
+  showStats = !showStats;
+  store('dospeka.stats', showStats ? '1' : '0');
+  applyStatsVisibility();
+});
+statsTimer = setInterval(updateStats, 500);
+
+// ---------- audio graph ----------
+function makeContext(sampleRate) {
+  var c = null;
+  if (sampleRate) {
+    try { c = new AC({ sampleRate: sampleRate, latencyHint: 'interactive' }); } catch (e) { c = null; }
+  }
+  if (!c) c = new AC({ latencyHint: 'interactive' });
+  return c;
+}
+
+// Builds context -> gain -> MediaStreamDestination -> hidden <audio>. The
+// audio element makes mobile systems treat the page as media playback, so
+// lock screen controls and background playback work.
+function buildGraph(sampleRate) {
+  teardownGraph();
+  ctx = makeContext(sampleRate);
+  gainNode = ctx.createGain();
+  applyVolume();
+  dest = ctx.createMediaStreamDestination();
+  gainNode.connect(dest);
+  audioEl.srcObject = dest.stream;
+  var p = audioEl.play();
+  if (p && p.catch) p.catch(function () {});
+  var myCtx = ctx;
+  ctx.onstatechange = function () {
+    // iOS reports "interrupted" for calls and alarms; resume when it ends.
+    if (myCtx === ctx && wanted && myCtx.state !== 'running' && myCtx.state !== 'closed') tryResume();
+  };
+  resetTiming();
+  var r = ctx.resume();
+  if (r && r.catch) r.catch(function () {});
+}
+
+function teardownGraph() {
+  if (ctx) {
+    ctx.onstatechange = null;
+    try { ctx.close(); } catch (e) {}
+  }
+  ctx = null; gainNode = null; dest = null;
+}
+
+function tryResume() {
+  if (!ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+  try {
+    var r = ctx.resume();
+    if (r && r.catch) r.catch(function () {});
+  } catch (e) {}
+  if (audioEl.paused && audioEl.srcObject) {
+    var p = audioEl.play();
+    if (p && p.catch) p.catch(function () {});
+  }
+}
+
+function resetTiming() {
+  nextTime = 0; rate = 1; haveChunk = false;
+}
+
+// ---------- media session and wake lock ----------
+function setupMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: 'Dospeka',
+      artist: cfg ? ((cfg.host || 'PC') + (cfg.source ? ' · ' + cfg.source : '')) : 'PC sound',
+      artwork: [{ src: '/icon.png', sizes: '192x192', type: 'image/png' }]
+    });
+    navigator.mediaSession.playbackState = 'playing';
+    navigator.mediaSession.setActionHandler('play', function () { if (!wanted) start(); });
+    navigator.mediaSession.setActionHandler('pause', function () { stop(); });
+    navigator.mediaSession.setActionHandler('stop', function () { stop(); });
+  } catch (e) {}
+}
+function clearMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  try {
+    navigator.mediaSession.playbackState = 'none';
+    navigator.mediaSession.metadata = null;
+  } catch (e) {}
+}
+function acquireWakeLock() {
+  if (!('wakeLock' in navigator) || wakeLock) return;
+  try {
+    navigator.wakeLock.request('screen').then(function (l) {
+      wakeLock = l;
+      l.addEventListener('release', function () { if (wakeLock === l) wakeLock = null; });
+    }, function () {});
+  } catch (e) {}
+}
+function releaseWakeLock() {
+  if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+}
+
+// ---------- connection ----------
+function openSocket() {
+  var mine = ++gen;
+  var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  var sock;
+  try {
+    sock = new WebSocket(proto + '//' + location.host + '/ws');
+  } catch (e) {
+    onSocketLost(mine);
+    return;
+  }
+  ws = sock;
+  sock.binaryType = 'arraybuffer';
+  clearTimeout(connectTimer);
+  connectTimer = setTimeout(function () {
+    if (mine === gen && sock.readyState !== 1) { try { sock.close(); } catch (e) {} onSocketLost(mine); }
+  }, CONNECT_TIMEOUT);
+  sock.onopen = function () {
+    if (mine !== gen) return;
+    clearTimeout(connectTimer);
+    everOpened = true;
+    attempt = 0;
+    resetTiming();
+  };
+  sock.onmessage = function (ev) { if (mine === gen) onMessage(ev); };
+  sock.onclose = function () { onSocketLost(mine); };
+  sock.onerror = function () { /* onclose follows */ };
+}
+
+function onSocketLost(mine) {
+  if (mine !== gen) return;
+  gen++;  // ignore anything else from this socket
+  clearTimeout(connectTimer);
+  if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+  if (!wanted) return;
+  if (!everOpened) {
+    fail('Cannot reach the PC', 'Check that this device is on the same network and that the firewall allows Dospeka.');
+    return;
+  }
+  var delay = BACKOFF[Math.min(attempt, BACKOFF.length - 1)];
+  attempt++;
+  setStatus('Reconnecting...', '');
+  setHint(attempt > 2 ? 'Cannot reach the PC. Check the network and the firewall.' : '');
+  setButton(true, true);
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(function () { if (wanted) openSocket(); }, delay);
+}
+
+function onMessage(ev) {
+  if (typeof ev.data === 'string') {
+    var m;
+    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m && m.type === 'config') onConfig(m);
+    return;
+  }
+  if (cfg && ctx) playChunk(ev.data);
+}
+
+function onConfig(m) {
+  var oldRate = cfg ? cfg.sampleRate : 0;
+  cfg = m;
+  showInfo();
+  setupMediaSession();
+  if (!ctx || (oldRate && oldRate !== m.sampleRate) || (!oldRate && ctx.sampleRate !== m.sampleRate && !ctxMatches(m.sampleRate))) {
+    // Rate changed (or the first context was a guess): rebuild. The page was
+    // already allowed to play, so resume normally works without a new tap.
+    try { buildGraph(m.sampleRate); } catch (e) { fail('Audio is not available', e.message || ''); return; }
+  }
+  setButton(true, false);
+  setHint('');
+  setStatus('Playing', 'ok');
+  if (ctx && ctx.state !== 'running') {
+    tryResume();
+    setTimeout(function () {
+      if (wanted && ctx && ctx.state !== 'running') setHint('Tap Stop, then Start to enable sound.');
+    }, 800);
+  }
+}
+
+// A first context made without a rate is fine when the browser already runs at the stream rate.
+function ctxMatches(rate) { return ctx && ctx.sampleRate === rate; }
+
+function playChunk(data) {
+  if (ctx.state !== 'running') return;       // do not stack up sound while suspended
+  if (data.byteLength < 4) return;
+  var ints = new Int16Array(data, 0, data.byteLength >> 1);
+  var channels = cfg.channels || 2;
+  var frames = Math.floor(ints.length / channels);
+  if (frames <= 0) return;
+  var buf = ctx.createBuffer(channels, frames, cfg.sampleRate);
+  for (var c = 0; c < channels; c++) {
+    var out = buf.getChannelData(c);
+    for (var i = 0, j = c; i < frames; i++, j += channels) out[i] = ints[j] / 32768;
+  }
+  var now = ctx.currentTime;
+  var buffered = Math.max(0, nextTime - now);
+  if (!haveChunk) {
+    nextTime = now + PREBUFFER;
+    buffered = PREBUFFER;
+    haveChunk = true;
+  } else if (nextTime < now || buffered > MAX_BUFFER) {
+    // underrun or far behind: restart from the target buffer
+    nextTime = now + TARGET_BUFFER;
+    rate = 1;
+    buffered = TARGET_BUFFER;
+  }
+  var target = 1 + (buffered - TARGET_BUFFER) * RATE_GAIN;
+  target = Math.max(1 - MAX_RATE_DEV, Math.min(1 + MAX_RATE_DEV, target));
+  rate += (target - rate) * RATE_SMOOTH;
+  var src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  src.connect(gainNode);
+  src.start(nextTime);
+  nextTime += buf.duration / rate;
+}
+
+// ---------- start and stop ----------
+function start() {
+  if (wanted) return;
+  if (!AC) { fail('Audio is not available', 'This browser cannot play streamed sound.'); return; }
+  wanted = true; everOpened = false; attempt = 0; cfg = null;
+  setHint(''); setStatus('Connecting...', ''); setButton(true, true);
+  infoEl.textContent = '';
+  // Inside the tap: iOS only lets a context start from here. The rate is
+  // corrected when the config arrives.
+  try { buildGraph(48000); } catch (e) { fail('Audio is not available', e.message || ''); return; }
+  acquireWakeLock();
+  openSocket();
+}
+
+function fail(title, hint) {
+  halt();
+  setStatus(title, 'err');
+  setHint(hint || '');
+}
+
+function stop() {
+  halt();
+  setStatus('Stopped', '');
+  setHint('');
+}
+
+function halt() {
+  wanted = false;
+  gen++;
+  clearTimeout(retryTimer); clearTimeout(connectTimer);
+  if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+  teardownGraph();
+  try { audioEl.pause(); audioEl.srcObject = null; } catch (e) {}
+  cfg = null; haveChunk = false;
+  infoEl.textContent = '';
+  setButton(false, false);
+  releaseWakeLock();
+  clearMediaSession();
+  updateStats();
+}
+
+btn.addEventListener('click', function () {
+  if (wanted) stop(); else start();
+});
+
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden || !wanted) return;
+  tryResume();
+  acquireWakeLock();
+});
+window.addEventListener('pagehide', function () { if (ws) { try { ws.close(); } catch (e) {} } });
+// Coming back online: do not wait out the backoff.
+window.addEventListener('online', function () {
+  if (wanted && !ws && everOpened) { clearTimeout(retryTimer); openSocket(); }
+});
+})();
+</script>
+</body>
+</html>
